@@ -163,7 +163,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             
             if response.status_code in [status.HTTP_200_OK, status.HTTP_201_CREATED, status.HTTP_204_NO_CONTENT]:
-                if method == 'POST' and target_id is None and response.status_code == status.HTTP_201_CREATED:
+                if method == 'POST' and target_id is None and response.status_code in [status.HTTP_200_OK, status.HTTP_201_CREATED]:
                     body, response = await self.read_response_body(response)
                     extracted_id = self.extract_id_from_response_body(body)
                     if extracted_id is not None:
