@@ -1,5 +1,5 @@
-from typing import List
-from fastapi import Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from app.utils.security import create_access_token
@@ -18,7 +18,24 @@ def get_db() -> Session:
     finally:
         db.close()
 
-def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)):
+def get_user_from_token(db: Session, token: str) -> Optional[User]:
+    from app.crud.user import get_user_by_username
+    
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            return None
+        user = get_user_by_username(db, username=username)
+        return user
+    except jwt.PyJWTError:
+        return None
+
+def get_current_user(
+    request: Request,
+    db: Session = Depends(get_db), 
+    token: str = Depends(oauth2_scheme)
+):
     from app.crud.user import get_user_by_username  # Import here to avoid circular import
     
     credentials_exception = HTTPException(
@@ -38,6 +55,8 @@ def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_
     user = get_user_by_username(db, username=token_data.username)
     if user is None:
         raise credentials_exception
+    
+    request.state.current_user = user
     return user
 
 def role_required(roles: List[str]):
